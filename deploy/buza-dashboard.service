@@ -1,0 +1,12 @@
+[Unit]
+Description=buza dashboard
+After=network-online.target
+
+[Service]
+User=rainyforest23
+WorkingDirectory=/home/rainyforest23/buza
+ExecStart=/home/rainyforest23/.local/bin/uv run buza dashboard
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

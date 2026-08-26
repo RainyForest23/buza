@@ -1,0 +1,9 @@
+[Unit]
+Description=buza daily at 23:35 KST Mon-Fri
+
+[Timer]
+OnCalendar=Mon..Fri 23:35 Asia/Seoul
+Persistent=false
+
+[Install]
+WantedBy=timers.target

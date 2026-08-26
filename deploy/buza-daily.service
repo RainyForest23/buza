@@ -1,0 +1,10 @@
+[Unit]
+Description=buza daily trading pipeline
+After=network-online.target ollama.service
+
+[Service]
+Type=oneshot
+User=rainyforest23
+WorkingDirectory=/home/rainyforest23/buza
+ExecStart=/home/rainyforest23/.local/bin/uv run buza run-daily
+TimeoutStartSec=3600

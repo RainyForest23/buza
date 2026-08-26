@@ -5,7 +5,7 @@ After=network-online.target
 [Service]
 User=rainyforest23
 WorkingDirectory=/home/rainyforest23/buza
-ExecStart=/home/rainyforest23/.local/bin/uv run buza dashboard
+ExecStart=/home/rainyforest23/.local/bin/uv run --no-sync buza dashboard
 Restart=on-failure
 
 [Install]

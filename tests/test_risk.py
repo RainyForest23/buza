@@ -58,3 +58,8 @@ def test_zero_price_rejected(tmp_path):
 def test_budget_below_one_share_rejected(tmp_path):
     v = evaluate(settings(tmp_path), store(tmp_path), "2026-08-26", "BUY", "NVDA", 9999.0, [])
     assert not v.approved
+
+def test_sell_zero_price_rejected(tmp_path):
+    pos = [{"ticker": "NVDA", "qty": 3, "avg_price": 100.0, "cur_price": 180.0, "pnl_pct": 80.0}]
+    v = evaluate(settings(tmp_path), store(tmp_path), "2026-08-26", "SELL", "NVDA", 0.0, pos)
+    assert not v.approved

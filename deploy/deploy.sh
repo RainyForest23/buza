@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
+# 서버에 sudo 비밀번호 프롬프트가 뜰 수 있음(-t로 TTY 할당);
+# 이 스크립트는 원격의 기본 브랜치를 배포하므로 실행 전 main에 머지·푸시 필요.
 set -euo pipefail
-ssh alienware bash -s <<'EOF'
+ssh -t alienware bash -s <<'EOF'
 set -euo pipefail
 command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
 if [ ! -d ~/buza ]; then git clone https://github.com/RainyForest23/buza.git ~/buza; fi

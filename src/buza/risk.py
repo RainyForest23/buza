@@ -31,6 +31,7 @@ def evaluate(settings: Settings, store: Store, run_date: str, decision_action: s
         if qty < 1:
             return RiskVerdict(False, None, 0, "예산으로 1주도 매수 불가")
         exposure = sum(p["qty"] * p["cur_price"] for p in positions)
+        exposure += sum(o["qty"] * o["price"] for o in store.orders_on(run_date) if o["side"] == "buy")
         if exposure + qty * price > settings.max_total_exposure_usd:
             return RiskVerdict(False, None, 0, "총 노출 한도 초과")
         return RiskVerdict(True, "buy", qty, "매수 승인")
@@ -38,6 +39,8 @@ def evaluate(settings: Settings, store: Store, run_date: str, decision_action: s
     if action == "SELL":
         if not held:
             return RiskVerdict(False, None, 0, "미보유 종목 매도 불가")
+        if price <= 0 or not math.isfinite(price):
+            return RiskVerdict(False, None, 0, "가격 정보 없음 — 매도 보류")
         return RiskVerdict(True, "sell", held["qty"], "전량 매도 승인")
 
     return RiskVerdict(False, None, 0, f"거래 없음 (action={action or 'N/A'})")

@@ -23,6 +23,7 @@ class Settings:
     quick_think_llm: str
     db_path: Path
     dashboard_port: int
+    dashboard_host: str
 
 
 def load_settings(config_path: Path | None = None) -> Settings:
@@ -49,4 +50,5 @@ def load_settings(config_path: Path | None = None) -> Settings:
         quick_think_llm=cfg["quick_think_llm"],
         db_path=Path(cfg["db_path"]),
         dashboard_port=int(cfg["dashboard_port"]),
+        dashboard_host=cfg.get("dashboard_host", "127.0.0.1"),
     )

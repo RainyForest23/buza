@@ -31,4 +31,4 @@ def main():
     elif args.cmd == "dashboard":
         import uvicorn
         from buza.dashboard.app import create_app
-        uvicorn.run(create_app(settings, store), host="0.0.0.0", port=settings.dashboard_port)
+        uvicorn.run(create_app(settings, store), host=settings.dashboard_host, port=settings.dashboard_port)

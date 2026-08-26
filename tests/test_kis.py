@@ -13,7 +13,7 @@ def settings(tmp_path, mode="paper"):
         kis_acnt_prdt_cd="01", alpha_vantage_api_key="av",
         ollama_base_url="http://localhost:11434/v1",
         deep_think_llm="g", quick_think_llm="q",
-        db_path=tmp_path / "t.db", dashboard_port=1)
+        db_path=tmp_path / "t.db", dashboard_port=1, dashboard_host="127.0.0.1")
 
 def test_token_cached(tmp_path, httpx_mock, monkeypatch):
     monkeypatch.chdir(tmp_path)

@@ -46,6 +46,7 @@ def run_daily(settings: Settings, store: Store, broker,
         status = verdict.reason
         if verdict.approved:
             try:
+                # NASD 고정: NVDA/AAPL/TSLA 등 나스닥 종목 전제. NYSE 종목 추가 시 ticker→exchange 매핑 필요
                 result = broker.place_order(verdict.side, ticker, "NASD", verdict.qty, price)
             except Exception as e:
                 logger.error("주문 실행 실패 (%s %s): %s", verdict.side, ticker, e)

@@ -33,6 +33,7 @@
   .msg { margin-bottom:10px; }
   .msg .who { color:var(--accent); font-size:12px; }
   .msg pre { white-space:pre-wrap; font-family:inherit; font-size:13px; color:var(--text); }
+  .rationale { color:var(--muted); font-size:12px; margin-top:4px; }
 </style>
 </head>
 <body>
@@ -82,20 +83,59 @@ async function loadDecisions() {
   const list = await j('/api/decisions');
   const el = document.getElementById('decisions');
   el.innerHTML = '';
+  const ALLOWED_ACTIONS = ['BUY', 'SELL', 'HOLD'];
   for (const d of list) {
     const div = document.createElement('div');
     div.className = 'decision';
-    div.innerHTML = `<div class="head"><b>${d.ticker}</b>` +
-      `<span class="action ${d.action}">${d.action}</span>` +
-      `<span class="date">${d.run_date}</span></div><div class="msgs"></div>`;
-    div.querySelector('.head').onclick = async () => {
+
+    const head = document.createElement('div');
+    head.className = 'head';
+    const tickerEl = document.createElement('b');
+    tickerEl.textContent = d.ticker;
+    const actionEl = document.createElement('span');
+    actionEl.className = 'action';
+    if (ALLOWED_ACTIONS.includes(d.action)) actionEl.classList.add(d.action);
+    actionEl.textContent = d.action;
+    const dateEl = document.createElement('span');
+    dateEl.className = 'date';
+    dateEl.textContent = d.run_date;
+    head.append(tickerEl, actionEl, dateEl);
+
+    const msgs = document.createElement('div');
+    msgs.className = 'msgs';
+
+    div.append(head);
+    if (d.rationale) {
+      const rationaleEl = document.createElement('div');
+      rationaleEl.className = 'rationale';
+      const truncated = d.rationale.length > 200 ? d.rationale.slice(0, 200) + '…' : d.rationale;
+      rationaleEl.textContent = truncated;
+      div.append(rationaleEl);
+    }
+    div.append(msgs);
+
+    head.onclick = async () => {
       div.classList.toggle('open');
-      const msgs = div.querySelector('.msgs');
-      if (div.classList.contains('open') && !msgs.innerHTML) {
+      if (div.classList.contains('open') && !msgs.childElementCount) {
         const ms = await j(`/api/decisions/${d.id}/messages`);
-        msgs.innerHTML = ms.map(m =>
-          `<div class="msg"><div class="who">${m.speaker} (${m.role})</div><pre>${m.content}</pre></div>`
-        ).join('') || '<div class="msg">기록 없음</div>';
+        if (!ms.length) {
+          const empty = document.createElement('div');
+          empty.className = 'msg';
+          empty.textContent = '기록 없음';
+          msgs.append(empty);
+        } else {
+          for (const m of ms) {
+            const msgEl = document.createElement('div');
+            msgEl.className = 'msg';
+            const who = document.createElement('div');
+            who.className = 'who';
+            who.textContent = `${m.speaker} (${m.role})`;
+            const pre = document.createElement('pre');
+            pre.textContent = m.content;
+            msgEl.append(who, pre);
+            msgs.append(msgEl);
+          }
+        }
       }
     };
     el.appendChild(div);

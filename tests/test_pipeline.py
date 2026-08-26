@@ -1,3 +1,5 @@
+import dataclasses
+
 from buza.engine import Decision
 from buza.broker.kis import OrderResult
 from buza.pipeline import run_daily
@@ -84,3 +86,16 @@ def test_balance_failure_blocks_all_trading(tmp_path):
                     price_fn=lambda t: 180.0, today="2026-08-26")
     assert all(r["approved"] is False and r["order_status"] == "잔고 조회 실패" for r in res)
     assert b.orders == []
+
+
+def test_exposure_cap_enforced_across_tickers(tmp_path):
+    st = Store(tmp_path / "p.db"); st.init_db()
+    b = FakeBroker()
+    s = dataclasses.replace(settings(tmp_path), tickers=["NVDA", "AAPL", "TSLA"],
+                             max_total_exposure_usd=1000.0)
+    res = run_daily(s, st, b,
+                    decide_fn=lambda s, t, d: Decision("BUY", "근거", []),
+                    price_fn=lambda t: 400.0, today="2026-08-26")
+    # 400 + 400 = 800 (승인), 800 + 400 = 1200 > 1000 (거부) — 당일 제출 매수가 노출에 반영되어야 함
+    assert len([o for o in b.orders if o[0] == "buy"]) == 2
+    assert res[2]["approved"] is False

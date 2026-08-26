@@ -1,0 +1,10 @@
+mode = "paper"                 # "paper" | "real" — 실전 전환은 여기서만
+tickers = ["NVDA", "AAPL", "TSLA"]
+per_ticker_budget_usd = 500.0  # 종목당 최대 투입 금액
+max_orders_per_day = 6         # 1일 최대 주문 횟수
+max_total_exposure_usd = 2000.0
+deep_think_llm = "gemma4"
+quick_think_llm = "qwen2.5:7b"
+db_path = "buza.db"
+dashboard_port = 8654
+dashboard_host = "0.0.0.0"  # LAN 공개(맥에서 접속용). 실전(real) 전환 전 "127.0.0.1"+SSH 터널 권장

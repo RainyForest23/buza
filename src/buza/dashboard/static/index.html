@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>buza</title>
+<script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root { --bg:#131722; --panel:#1e222d; --text:#d1d4dc; --muted:#787b86;
+          --up:#26a69a; --down:#ef5350; --accent:#2962ff; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--bg); color:var(--text); font-family:-apple-system,sans-serif; padding:16px; }
+  header { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+  h1 { font-size:20px; }
+  .badge { padding:2px 10px; border-radius:10px; font-size:12px; background:var(--up); color:#fff; }
+  .badge.real { background:var(--down); }
+  .kill { margin-left:auto; background:var(--panel); color:var(--text);
+          border:1px solid var(--muted); border-radius:6px; padding:6px 14px; cursor:pointer; }
+  .kill.on { background:var(--down); color:#fff; border-color:var(--down); }
+  .tabs { display:flex; gap:8px; margin-bottom:8px; }
+  .tabs button { background:var(--panel); color:var(--muted); border:none;
+                 border-radius:6px; padding:6px 14px; cursor:pointer; }
+  .tabs button.active { color:var(--text); background:var(--accent); }
+  #chart { height:420px; border-radius:8px; overflow:hidden; }
+  h2 { font-size:15px; margin:20px 0 8px; }
+  .decision { background:var(--panel); border-radius:8px; padding:10px 14px; margin-bottom:6px; cursor:pointer; }
+  .decision .head { display:flex; gap:10px; align-items:center; }
+  .action { font-weight:700; }
+  .action.BUY { color:var(--up); } .action.SELL { color:var(--down); } .action.HOLD { color:var(--muted); }
+  .date { color:var(--muted); font-size:12px; margin-left:auto; }
+  .msgs { display:none; margin-top:10px; border-top:1px solid #2a2e39; padding-top:10px; }
+  .decision.open .msgs { display:block; }
+  .msg { margin-bottom:10px; }
+  .msg .who { color:var(--accent); font-size:12px; }
+  .msg pre { white-space:pre-wrap; font-family:inherit; font-size:13px; color:var(--text); }
+  .rationale { color:var(--muted); font-size:12px; margin-top:4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>buza</h1>
+  <span id="mode" class="badge">…</span>
+  <button id="kill" class="kill">킬스위치</button>
+</header>
+<div class="tabs" id="tabs"></div>
+<div id="chart"></div>
+<h2>판단 기록</h2>
+<div id="decisions"></div>
+<script>
+let chart, candleSeries, volumeSeries, currentTicker;
+
+async function j(url, opts) { const r = await fetch(url, opts); return r.json(); }
+
+function initChart() {
+  chart = LightweightCharts.createChart(document.getElementById('chart'), {
+    layout: { background: { color: '#131722' }, textColor: '#d1d4dc' },
+    grid: { vertLines: { color: '#1e222d' }, horzLines: { color: '#1e222d' } },
+    timeScale: { borderColor: '#2a2e39' }, rightPriceScale: { borderColor: '#2a2e39' },
+  });
+  candleSeries = chart.addCandlestickSeries({
+    upColor: '#26a69a', downColor: '#ef5350', borderVisible: false,
+    wickUpColor: '#26a69a', wickDownColor: '#ef5350' });
+  volumeSeries = chart.addHistogramSeries({
+    priceFormat: { type: 'volume' }, priceScaleId: 'vol' });
+  chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+}
+
+async function loadTicker(t) {
+  currentTicker = t;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.textContent === t));
+  const data = await j(`/api/candles/${t}`);
+  candleSeries.setData(data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
+  volumeSeries.setData(data.candles.map(c => ({ time: c.time, value: c.volume,
+    color: c.close >= c.open ? 'rgba(38,166,154,.5)' : 'rgba(239,83,80,.5)' })));
+  candleSeries.setMarkers(data.orders.map(o => ({
+    time: o.time, position: o.side === 'buy' ? 'belowBar' : 'aboveBar',
+    color: o.side === 'buy' ? '#26a69a' : '#ef5350',
+    shape: o.side === 'buy' ? 'arrowUp' : 'arrowDown', text: o.side.toUpperCase() })));
+  chart.timeScale().fitContent();
+}
+
+async function loadDecisions() {
+  const list = await j('/api/decisions');
+  const el = document.getElementById('decisions');
+  el.innerHTML = '';
+  const ALLOWED_ACTIONS = ['BUY', 'SELL', 'HOLD'];
+  for (const d of list) {
+    const div = document.createElement('div');
+    div.className = 'decision';
+
+    const head = document.createElement('div');
+    head.className = 'head';
+    const tickerEl = document.createElement('b');
+    tickerEl.textContent = d.ticker;
+    const actionEl = document.createElement('span');
+    actionEl.className = 'action';
+    if (ALLOWED_ACTIONS.includes(d.action)) actionEl.classList.add(d.action);
+    actionEl.textContent = d.action;
+    const dateEl = document.createElement('span');
+    dateEl.className = 'date';
+    dateEl.textContent = d.run_date;
+    head.append(tickerEl, actionEl, dateEl);
+
+    const msgs = document.createElement('div');
+    msgs.className = 'msgs';
+
+    div.append(head);
+    if (d.rationale) {
+      const rationaleEl = document.createElement('div');
+      rationaleEl.className = 'rationale';
+      const truncated = d.rationale.length > 200 ? d.rationale.slice(0, 200) + '…' : d.rationale;
+      rationaleEl.textContent = truncated;
+      div.append(rationaleEl);
+    }
+    div.append(msgs);
+
+    head.onclick = async () => {
+      div.classList.toggle('open');
+      if (div.classList.contains('open') && !msgs.childElementCount) {
+        const ms = await j(`/api/decisions/${d.id}/messages`);
+        if (!ms.length) {
+          const empty = document.createElement('div');
+          empty.className = 'msg';
+          empty.textContent = '기록 없음';
+          msgs.append(empty);
+        } else {
+          for (const m of ms) {
+            const msgEl = document.createElement('div');
+            msgEl.className = 'msg';
+            const who = document.createElement('div');
+            who.className = 'who';
+            who.textContent = `${m.speaker} (${m.role})`;
+            const pre = document.createElement('pre');
+            pre.textContent = m.content;
+            msgEl.append(who, pre);
+            msgs.append(msgEl);
+          }
+        }
+      }
+    };
+    el.appendChild(div);
+  }
+}
+
+async function refreshStatus() {
+  const s = await j('/api/status');
+  const mode = document.getElementById('mode');
+  mode.textContent = s.mode.toUpperCase();
+  mode.classList.toggle('real', s.mode === 'real');
+  const kill = document.getElementById('kill');
+  kill.classList.toggle('on', s.kill_switch);
+  kill.textContent = s.kill_switch ? '킬스위치 ON (주문 차단중)' : '킬스위치 OFF';
+  kill.onclick = async () => {
+    await j('/api/kill', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                           body: JSON.stringify({ on: !s.kill_switch }) });
+    refreshStatus();
+  };
+  const tabs = document.getElementById('tabs');
+  if (!tabs.childElementCount) {
+    for (const t of s.tickers) {
+      const b = document.createElement('button');
+      b.textContent = t; b.onclick = () => loadTicker(t);
+      tabs.appendChild(b);
+    }
+    if (s.tickers.length) loadTicker(s.tickers[0]);
+  }
+}
+
+initChart();
+refreshStatus();
+loadDecisions();
+</script>
+</body>
+</html>

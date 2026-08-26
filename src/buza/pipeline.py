@@ -1,0 +1,64 @@
+import datetime
+import logging
+
+from buza.config import Settings
+from buza.engine import Decision, decide
+from buza.quotes import last_price
+from buza.risk import evaluate
+from buza.store import Store
+
+logger = logging.getLogger("buza.pipeline")
+
+
+def run_daily(settings: Settings, store: Store, broker,
+              decide_fn=decide, price_fn=last_price, today: str | None = None) -> list[dict]:
+    run_date = today or datetime.date.today().isoformat()
+    run_id = store.start_run(run_date)
+    already = {(o["ticker"], o["side"]) for o in store.orders_on(run_date)}
+    try:
+        positions = broker.balance()
+    except Exception as e:
+        logger.error("잔고 조회 실패 — 전 종목 거래 중단: %s", e)
+        positions, balance_ok = [], False
+    else:
+        balance_ok = True
+
+    results = []
+    for ticker in settings.tickers:
+        try:
+            decision = decide_fn(settings, ticker, run_date)
+        except Exception as e:
+            decision = Decision("HOLD", f"engine error: {e}", [])
+        did = store.record_decision(run_id, ticker, decision.action, decision.rationale)
+        for seq, speaker, role, content in decision.messages:
+            store.record_agent_message(did, seq, speaker, role, content)
+
+        price = price_fn(ticker)
+        if not balance_ok:
+            results.append({"ticker": ticker, "action": decision.action,
+                            "approved": False, "order_status": "잔고 조회 실패"})
+            continue
+        verdict = evaluate(settings, store, run_date, decision.action, ticker, price, positions)
+        if verdict.approved and (ticker, verdict.side) in already:
+            verdict.approved = False
+            verdict.reason = "당일 동일 주문 이미 존재 (중복 방지)"
+
+        status = verdict.reason
+        if verdict.approved:
+            try:
+                # NASD 고정: NVDA/AAPL/TSLA 등 나스닥 종목 전제. NYSE 종목 추가 시 ticker→exchange 매핑 필요
+                result = broker.place_order(verdict.side, ticker, "NASD", verdict.qty, price)
+            except Exception as e:
+                logger.error("주문 실행 실패 (%s %s): %s", verdict.side, ticker, e)
+                status = f"failed: {e}"
+                store.record_order(run_id, ticker, verdict.side, verdict.qty, price,
+                                   settings.mode, None, status)
+            else:
+                status = "submitted" if result.ok else f"failed: {result.msg}"
+                store.record_order(run_id, ticker, verdict.side, verdict.qty, price,
+                                   settings.mode, result.odno, status)
+            already.add((ticker, verdict.side))
+        results.append({"ticker": ticker, "action": decision.action,
+                        "approved": verdict.approved, "order_status": status})
+        logger.info("%s: %s → %s", ticker, decision.action, status)
+    return results

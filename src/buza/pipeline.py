@@ -63,4 +63,11 @@ def run_daily(settings: Settings, store: Store, broker,
         results.append({"ticker": ticker, "trade_ticker": trade_ticker, "action": decision.action,
                         "approved": verdict.approved, "order_status": status})
         logger.info("%s(%s): %s → %s", ticker, trade_ticker, decision.action, status)
+
+    try:  # 수익률 커브용 당일 자산 스냅샷 — 실패해도 run 결과에는 영향 없음
+        from buza.portfolio import equity_from_journal
+        equity = equity_from_journal(store, settings, price_fn)
+        store.add_snapshot(run_date, equity["total_value"])
+    except Exception as e:
+        logger.warning("자산 스냅샷 기록 실패: %s", e)
     return results

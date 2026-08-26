@@ -40,3 +40,22 @@ def test_lessons(tmp_path):
     s.add_lesson("NVDA", "상황", "교훈B", 5.0, None)
     got = s.lessons_for("NVDA", limit=1)
     assert got[0]["lesson"] == "교훈B"
+
+
+def test_snapshot_upsert_and_order(tmp_path):
+    s = make_store(tmp_path)
+    s.add_snapshot("2026-08-27", 800.0)
+    s.add_snapshot("2026-08-27", 812.5)  # 같은 날짜 갱신
+    s.add_snapshot("2026-08-26", 800.0)
+    snaps = s.snapshots()
+    assert snaps == [{"run_date": "2026-08-26", "total_value": 800.0},
+                     {"run_date": "2026-08-27", "total_value": 812.5}]
+
+
+def test_latest_decisions_by_ticker(tmp_path):
+    s = make_store(tmp_path)
+    rid = s.start_run("2026-08-27")
+    s.record_decision(rid, "NVDA", "HOLD", "old")
+    s.record_decision(rid, "NVDA", "BUY", "new")
+    s.record_decision(rid, "TSLA", "SELL", "x")
+    assert s.latest_decisions_by_ticker() == {"NVDA": "BUY", "TSLA": "SELL"}

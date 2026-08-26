@@ -6,34 +6,86 @@
 <title>buza</title>
 <script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
 <style>
-  :root { --bg:#131722; --panel:#1e222d; --text:#d1d4dc; --muted:#787b86;
-          --up:#26a69a; --down:#ef5350; --accent:#2962ff; }
+  :root { --bg:#131722; --panel:#1e222d; --panel2:#161a25; --border:#2a2e39;
+          --text:#d1d4dc; --muted:#787b86; --up:#26a69a; --down:#ef5350;
+          --accent:#2962ff; --ma20:#5b8def; --ma60:#bf8700; --rsi:#9d7bd8; }
   * { box-sizing:border-box; margin:0; }
-  body { background:var(--bg); color:var(--text); font-family:-apple-system,sans-serif; padding:16px; }
-  header { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
-  h1 { font-size:20px; }
-  .badge { padding:2px 10px; border-radius:10px; font-size:12px; background:var(--up); color:#fff; }
+  body { background:var(--bg); color:var(--text);
+         font-family:-apple-system,"SF Pro",Segoe UI,sans-serif; font-size:13px; }
+  .num { font-variant-numeric:tabular-nums; }
+  header { display:flex; align-items:center; gap:12px; padding:10px 16px;
+           border-bottom:1px solid var(--border); }
+  h1 { font-size:17px; letter-spacing:.5px; }
+  .badge { padding:2px 10px; border-radius:3px; font-size:11px; font-weight:700;
+           background:var(--up); color:#fff; }
   .badge.real { background:var(--down); }
   .kill { margin-left:auto; background:var(--panel); color:var(--text);
-          border:1px solid var(--muted); border-radius:6px; padding:6px 14px; cursor:pointer; }
+          border:1px solid var(--border); border-radius:4px; padding:5px 12px; cursor:pointer; }
   .kill.on { background:var(--down); color:#fff; border-color:var(--down); }
-  .tabs { display:flex; gap:8px; margin-bottom:8px; }
-  .tabs button { background:var(--panel); color:var(--muted); border:none;
-                 border-radius:6px; padding:6px 14px; cursor:pointer; }
-  .tabs button.active { color:var(--text); background:var(--accent); }
-  #chart { height:420px; border-radius:8px; overflow:hidden; }
-  h2 { font-size:15px; margin:20px 0 8px; }
-  .decision { background:var(--panel); border-radius:8px; padding:10px 14px; margin-bottom:6px; cursor:pointer; }
+
+  .grid { display:grid; grid-template-columns:250px 1fr 290px; gap:1px;
+          background:var(--border); border-bottom:1px solid var(--border); }
+  .col { background:var(--bg); min-width:0; }
+  @media (max-width:1000px){ .grid { grid-template-columns:1fr; } }
+
+  .panel-title { font-size:11px; color:var(--muted); text-transform:uppercase;
+                 letter-spacing:1px; padding:10px 12px 6px; }
+
+  /* 워치리스트 */
+  table.watch { width:100%; border-collapse:collapse; }
+  table.watch td { padding:6px 12px; border-top:1px solid var(--panel2); cursor:pointer; }
+  table.watch tr:hover td { background:var(--panel); }
+  table.watch tr.active td { background:var(--panel); box-shadow:inset 2px 0 0 var(--accent); }
+  .wl-ticker { font-weight:700; }
+  .wl-under { color:var(--muted); font-size:10px; margin-left:4px; }
+  .chg { float:right; font-size:12px; }
+  .chg.up { color:var(--up); } .chg.down { color:var(--down); }
+  .wl-price { float:right; }
+  .act { font-size:10px; font-weight:700; padding:1px 5px; border-radius:3px; }
+  .act.BUY { color:var(--up); border:1px solid var(--up); }
+  .act.SELL { color:var(--down); border:1px solid var(--down); }
+  .act.HOLD { color:var(--muted); border:1px solid var(--border); }
+
+  /* 차트 영역 */
+  .chartbar { display:flex; gap:6px; align-items:center; padding:8px 12px; flex-wrap:wrap; }
+  .chartbar button { background:var(--panel); color:var(--muted); border:none;
+                     border-radius:4px; padding:4px 10px; cursor:pointer; font-size:12px; }
+  .chartbar button.active { color:#fff; background:var(--accent); }
+  .legend { margin-left:auto; display:flex; gap:10px; font-size:11px; color:var(--muted); }
+  .chip { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:4px; }
+  #chart { height:360px; }
+  #rsi { height:110px; border-top:1px solid var(--panel2); }
+  #updated { color:var(--muted); font-size:11px; padding:4px 12px 8px; }
+
+  /* 우측 패널 */
+  .kv { display:flex; justify-content:space-between; padding:3px 12px; }
+  .kv .v { font-weight:600; }
+  .gauge { height:6px; background:var(--panel); border-radius:3px; margin:6px 12px 10px; overflow:hidden; }
+  .gauge > div { height:100%; background:var(--accent); border-radius:3px; }
+  .gauge.hot > div { background:var(--down); }
+  table.pos { width:100%; border-collapse:collapse; font-size:12px; }
+  table.pos th { color:var(--muted); font-weight:400; text-align:right; padding:2px 12px; font-size:10px; }
+  table.pos th:first-child, table.pos td:first-child { text-align:left; }
+  table.pos td { text-align:right; padding:4px 12px; border-top:1px solid var(--panel2); }
+  .pnl.up { color:var(--up); } .pnl.down { color:var(--down); }
+  #equity { height:130px; margin-top:4px; }
+  .empty { color:var(--muted); padding:8px 12px; font-size:12px; }
+
+  /* 판단 기록 */
+  section.decisions { padding:12px 16px; }
+  h2 { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; }
+  .decision { background:var(--panel2); border:1px solid var(--panel); border-radius:4px;
+              padding:8px 12px; margin-bottom:5px; cursor:pointer; }
   .decision .head { display:flex; gap:10px; align-items:center; }
   .action { font-weight:700; }
   .action.BUY { color:var(--up); } .action.SELL { color:var(--down); } .action.HOLD { color:var(--muted); }
-  .date { color:var(--muted); font-size:12px; margin-left:auto; }
-  .msgs { display:none; margin-top:10px; border-top:1px solid #2a2e39; padding-top:10px; }
+  .date { color:var(--muted); font-size:11px; margin-left:auto; }
+  .rationale { color:var(--muted); font-size:12px; margin-top:3px; }
+  .msgs { display:none; margin-top:8px; border-top:1px solid var(--border); padding-top:8px; }
   .decision.open .msgs { display:block; }
   .msg { margin-bottom:10px; }
-  .msg .who { color:var(--accent); font-size:12px; }
-  .msg pre { white-space:pre-wrap; font-family:inherit; font-size:13px; color:var(--text); }
-  .rationale { color:var(--muted); font-size:12px; margin-top:4px; }
+  .msg .who { color:var(--accent); font-size:11px; }
+  .msg pre { white-space:pre-wrap; font-family:inherit; font-size:12px; color:var(--text); }
 </style>
 </head>
 <body>
@@ -42,70 +94,240 @@
   <span id="mode" class="badge">…</span>
   <button id="kill" class="kill">킬스위치</button>
 </header>
-<div class="tabs" id="tabs"></div>
-<div class="tabs" id="intervals"></div>
-<div id="chart"></div>
-<div class="rationale" id="updated"></div>
-<h2>판단 기록</h2>
-<div id="decisions"></div>
+
+<div class="grid">
+  <div class="col">
+    <div class="panel-title">워치리스트</div>
+    <table class="watch"><tbody id="watchlist"></tbody></table>
+  </div>
+
+  <div class="col">
+    <div class="chartbar">
+      <span id="chart-ticker" style="font-weight:700"></span>
+      <span id="intervals" style="display:flex;gap:6px"></span>
+      <span class="legend">
+        <span><span class="chip" style="background:var(--ma20)"></span>MA20</span>
+        <span><span class="chip" style="background:var(--ma60)"></span>MA60</span>
+        <span><span class="chip" style="background:var(--rsi)"></span>RSI14</span>
+      </span>
+    </div>
+    <div id="chart"></div>
+    <div id="rsi"></div>
+    <div id="updated" class="num"></div>
+  </div>
+
+  <div class="col">
+    <div class="panel-title">포트폴리오</div>
+    <div id="pf-summary"></div>
+    <table class="pos">
+      <thead><tr><th>종목</th><th>수량</th><th>평단</th><th>손익%</th></tr></thead>
+      <tbody id="positions"></tbody>
+    </table>
+    <div class="panel-title">자산 커브</div>
+    <div id="equity"></div>
+  </div>
+</div>
+
+<section class="decisions">
+  <h2>판단 기록</h2>
+  <div id="decisions"></div>
+</section>
+
 <script>
-let chart, candleSeries, volumeSeries, currentTicker;
-let currentInterval = '1d';
-let loadSeq = 0;  // 응답 순서 역전 가드: 최신 요청만 차트에 반영
-const INTERVALS = [['1m', '1분'], ['5m', '5분'], ['1h', '1시간'], ['1d', '일봉']];
+const INTERVALS = [['1m','1분'],['5m','5분'],['1h','1시간'],['1d','일봉']];
+const ALLOWED_ACTIONS = ['BUY','SELL','HOLD'];
+let currentTicker = null, currentInterval = '1d', loadSeq = 0, syncing = false;
 
 async function j(url, opts) { const r = await fetch(url, opts); return r.json(); }
+const fmt = (v, d=2) => v == null ? '—' : Number(v).toFixed(d);
 
-function initChart() {
-  chart = LightweightCharts.createChart(document.getElementById('chart'), {
-    layout: { background: { color: '#131722' }, textColor: '#d1d4dc' },
-    grid: { vertLines: { color: '#1e222d' }, horzLines: { color: '#1e222d' } },
-    timeScale: { borderColor: '#2a2e39' }, rightPriceScale: { borderColor: '#2a2e39' },
+/* ---------- 차트 ---------- */
+const baseOpts = {
+  layout: { background: { color: '#131722' }, textColor: '#d1d4dc', fontSize: 11 },
+  grid: { vertLines: { color: '#1e222d' }, horzLines: { color: '#1e222d' } },
+  timeScale: { borderColor: '#2a2e39' }, rightPriceScale: { borderColor: '#2a2e39' },
+  crosshair: { mode: 0 },
+};
+const chart = LightweightCharts.createChart(document.getElementById('chart'), baseOpts);
+const candleSeries = chart.addCandlestickSeries({
+  upColor: '#26a69a', downColor: '#ef5350', borderVisible: false,
+  wickUpColor: '#26a69a', wickDownColor: '#ef5350' });
+const volumeSeries = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'vol' });
+chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+const ma20Series = chart.addLineSeries({ color: '#5b8def', lineWidth: 2,
+  priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+const ma60Series = chart.addLineSeries({ color: '#bf8700', lineWidth: 2,
+  priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+
+const rsiChart = LightweightCharts.createChart(document.getElementById('rsi'), {
+  ...baseOpts, rightPriceScale: { borderColor: '#2a2e39' },
+  timeScale: { borderColor: '#2a2e39', visible: true } });
+const rsiSeries = rsiChart.addLineSeries({ color: '#9d7bd8', lineWidth: 2,
+  priceLineVisible: false, lastValueVisible: true });
+rsiSeries.createPriceLine({ price: 70, color: '#787b86', lineWidth: 1, lineStyle: 2, title: '70' });
+rsiSeries.createPriceLine({ price: 30, color: '#787b86', lineWidth: 1, lineStyle: 2, title: '30' });
+
+function syncRanges(src, dst) {
+  src.timeScale().subscribeVisibleLogicalRangeChange(range => {
+    if (syncing || !range) return;
+    syncing = true; dst.timeScale().setVisibleLogicalRange(range); syncing = false;
   });
-  candleSeries = chart.addCandlestickSeries({
-    upColor: '#26a69a', downColor: '#ef5350', borderVisible: false,
-    wickUpColor: '#26a69a', wickDownColor: '#ef5350' });
-  volumeSeries = chart.addHistogramSeries({
-    priceFormat: { type: 'volume' }, priceScaleId: 'vol' });
-  chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+}
+syncRanges(chart, rsiChart); syncRanges(rsiChart, chart);
+
+const equityChart = LightweightCharts.createChart(document.getElementById('equity'), {
+  ...baseOpts, timeScale: { borderColor: '#2a2e39', visible: true } });
+const equitySeries = equityChart.addLineSeries({ color: '#5b8def', lineWidth: 2 });
+
+function sma(candles, n) {
+  const out = []; let sum = 0;
+  for (let i = 0; i < candles.length; i++) {
+    sum += candles[i].close;
+    if (i >= n) sum -= candles[i - n].close;
+    if (i >= n - 1) out.push({ time: candles[i].time, value: sum / n });
+  }
+  return out;
+}
+function rsi(candles, n = 14) {
+  const out = []; let gain = 0, loss = 0;
+  for (let i = 1; i < candles.length; i++) {
+    const d = candles[i].close - candles[i - 1].close;
+    const g = Math.max(d, 0), l = Math.max(-d, 0);
+    if (i <= n) { gain += g / n; loss += l / n; }
+    else { gain = (gain * (n - 1) + g) / n; loss = (loss * (n - 1) + l) / n; }
+    if (i >= n) out.push({ time: candles[i].time,
+      value: loss === 0 ? 100 : 100 - 100 / (1 + gain / loss) });
+  }
+  return out;
 }
 
 async function loadTicker(t, interval) {
   currentTicker = t;
   if (interval) currentInterval = interval;
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.textContent === t));
+  document.getElementById('chart-ticker').textContent = t;
+  document.querySelectorAll('#watchlist tr').forEach(r => r.classList.toggle('active', r.dataset.t === t));
   document.querySelectorAll('#intervals button').forEach(b =>
     b.classList.toggle('active', b.dataset.iv === currentInterval));
   const seq = ++loadSeq;
   const data = await j(`/api/candles/${t}?interval=${currentInterval}`);
-  if (seq !== loadSeq) return;  // 이 응답보다 새 요청이 이미 나감 — 버림
-  const secondsVisible = currentInterval !== '1d';
-  chart.applyOptions({ timeScale: { borderColor: '#2a2e39', timeVisible: secondsVisible, secondsVisible: false } });
+  if (seq !== loadSeq) return;
+  chart.applyOptions({ timeScale: { timeVisible: currentInterval !== '1d', secondsVisible: false } });
+  rsiChart.applyOptions({ timeScale: { timeVisible: currentInterval !== '1d', secondsVisible: false } });
   candleSeries.setData(data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
   volumeSeries.setData(data.candles.map(c => ({ time: c.time, value: c.volume,
-    color: c.close >= c.open ? 'rgba(38,166,154,.5)' : 'rgba(239,83,80,.5)' })));
-  // 주문 마커는 날짜 단위로 기록되므로 일봉에서만 표시
+    color: c.close >= c.open ? 'rgba(38,166,154,.4)' : 'rgba(239,83,80,.4)' })));
+  ma20Series.setData(sma(data.candles, 20));
+  ma60Series.setData(sma(data.candles, 60));
+  rsiSeries.setData(rsi(data.candles));
   candleSeries.setMarkers(currentInterval === '1d' ? data.orders.map(o => ({
     time: o.time, position: o.side === 'buy' ? 'belowBar' : 'aboveBar',
     color: o.side === 'buy' ? '#26a69a' : '#ef5350',
     shape: o.side === 'buy' ? 'arrowUp' : 'arrowDown', text: o.side.toUpperCase() })) : []);
-  // 탭 전환·자동 갱신 시 항상 최신 캔들이 화면 중앙에 오도록 정렬 (과거는 드래그로 탐색)
-  const W = currentInterval === '1d' ? 90 : 150;  // 화면에 담을 봉 수
+  // 항상 최신 캔들이 화면 중앙에 오도록 정렬
+  const W = currentInterval === '1d' ? 90 : 150;
   const last = data.candles.length - 1;
   chart.timeScale().setVisibleLogicalRange({ from: last - W / 2, to: last + W / 2 });
   document.getElementById('updated').textContent =
     `마지막 갱신 ${new Date().toLocaleTimeString('ko-KR')} · ${currentInterval} 봉 · 60초마다 자동 갱신`;
 }
 
+/* ---------- 워치리스트 ---------- */
+async function loadWatchlist() {
+  const rows = await j('/api/watchlist');
+  const tb = document.getElementById('watchlist');
+  tb.textContent = '';
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    tr.dataset.t = r.ticker;
+    if (r.ticker === currentTicker) tr.classList.add('active');
+
+    const td1 = document.createElement('td');
+    const name = document.createElement('span');
+    name.className = 'wl-ticker'; name.textContent = r.ticker;
+    td1.append(name);
+    if (r.underlying) {
+      const u = document.createElement('span');
+      u.className = 'wl-under'; u.textContent = r.underlying;
+      td1.append(u);
+    }
+    if (r.action && ALLOWED_ACTIONS.includes(r.action)) {
+      const a = document.createElement('span');
+      a.className = 'act ' + r.action; a.textContent = r.action;
+      a.style.marginLeft = '6px';
+      td1.append(a);
+    }
+    const td2 = document.createElement('td');
+    td2.className = 'num'; td2.style.textAlign = 'right';
+    const price = document.createElement('div');
+    price.textContent = fmt(r.price);
+    const chg = document.createElement('div');
+    chg.className = 'chg num ' + (r.change_pct > 0 ? 'up' : r.change_pct < 0 ? 'down' : '');
+    chg.textContent = r.change_pct == null ? '—' : (r.change_pct > 0 ? '+' : '') + fmt(r.change_pct) + '%';
+    td2.append(price, chg);
+
+    tr.append(td1, td2);
+    tr.onclick = () => loadTicker(r.ticker);
+    tb.append(tr);
+  }
+}
+
+/* ---------- 포트폴리오 ---------- */
+async function loadPortfolio() {
+  const p = await j('/api/portfolio');
+  const sum = document.getElementById('pf-summary');
+  sum.textContent = '';
+  const rows = [];
+  if (p.total_value != null) rows.push(['총 자산', '$' + fmt(p.total_value)]);
+  if (p.cash != null) rows.push(['현금', '$' + fmt(p.cash)]);
+  rows.push(['노출 / 한도', '$' + fmt(p.exposure) + ' / $' + fmt(p.cap, 0)]);
+  for (const [k, v] of rows) {
+    const div = document.createElement('div'); div.className = 'kv';
+    const kk = document.createElement('span'); kk.textContent = k;
+    const vv = document.createElement('span'); vv.className = 'v num'; vv.textContent = v;
+    div.append(kk, vv); sum.append(div);
+  }
+  const gauge = document.createElement('div');
+  const ratio = Math.min(1, (p.exposure || 0) / (p.cap || 1));
+  gauge.className = 'gauge' + (ratio > 0.9 ? ' hot' : '');
+  const fill = document.createElement('div'); fill.style.width = (ratio * 100).toFixed(0) + '%';
+  gauge.append(fill); sum.append(gauge);
+
+  const tb = document.getElementById('positions');
+  tb.textContent = '';
+  if (!p.positions || !p.positions.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td'); td.colSpan = 4;
+    td.className = 'empty'; td.textContent = '보유 포지션 없음';
+    tr.append(td); tb.append(tr);
+  } else {
+    for (const pos of p.positions) {
+      const tr = document.createElement('tr');
+      const c1 = document.createElement('td'); c1.className = 'wl-ticker'; c1.textContent = pos.ticker;
+      c1.style.cursor = 'pointer'; c1.onclick = () => loadTicker(pos.ticker);
+      const c2 = document.createElement('td'); c2.className = 'num'; c2.textContent = pos.qty;
+      const c3 = document.createElement('td'); c3.className = 'num'; c3.textContent = fmt(pos.avg_price);
+      const c4 = document.createElement('td');
+      c4.className = 'num pnl ' + (pos.pnl_pct > 0 ? 'up' : pos.pnl_pct < 0 ? 'down' : '');
+      c4.textContent = (pos.pnl_pct > 0 ? '+' : '') + fmt(pos.pnl_pct) + '%';
+      tr.append(c1, c2, c3, c4); tb.append(tr);
+    }
+  }
+}
+
+async function loadEquity() {
+  const snaps = await j('/api/equity');
+  equitySeries.setData(snaps.map(s => ({ time: s.run_date, value: s.total_value })));
+  equityChart.timeScale().fitContent();
+}
+
+/* ---------- 판단 기록 ---------- */
 async function loadDecisions() {
   const list = await j('/api/decisions');
   const el = document.getElementById('decisions');
-  el.innerHTML = '';
-  const ALLOWED_ACTIONS = ['BUY', 'SELL', 'HOLD'];
+  el.textContent = '';
   for (const d of list) {
     const div = document.createElement('div');
     div.className = 'decision';
-
     const head = document.createElement('div');
     head.className = 'head';
     const tickerEl = document.createElement('b');
@@ -118,36 +340,30 @@ async function loadDecisions() {
     dateEl.className = 'date';
     dateEl.textContent = d.run_date;
     head.append(tickerEl, actionEl, dateEl);
-
     const msgs = document.createElement('div');
     msgs.className = 'msgs';
-
     div.append(head);
     if (d.rationale) {
-      const rationaleEl = document.createElement('div');
-      rationaleEl.className = 'rationale';
-      const truncated = d.rationale.length > 200 ? d.rationale.slice(0, 200) + '…' : d.rationale;
-      rationaleEl.textContent = truncated;
-      div.append(rationaleEl);
+      const r = document.createElement('div');
+      r.className = 'rationale';
+      r.textContent = d.rationale.length > 200 ? d.rationale.slice(0, 200) + '…' : d.rationale;
+      div.append(r);
     }
     div.append(msgs);
-
     head.onclick = async () => {
       div.classList.toggle('open');
       if (div.classList.contains('open') && !msgs.childElementCount) {
         const ms = await j(`/api/decisions/${d.id}/messages`);
         if (!ms.length) {
           const empty = document.createElement('div');
-          empty.className = 'msg';
-          empty.textContent = '기록 없음';
+          empty.className = 'msg'; empty.textContent = '기록 없음';
           msgs.append(empty);
         } else {
           for (const m of ms) {
             const msgEl = document.createElement('div');
             msgEl.className = 'msg';
             const who = document.createElement('div');
-            who.className = 'who';
-            who.textContent = `${m.speaker} (${m.role})`;
+            who.className = 'who'; who.textContent = `${m.speaker} (${m.role})`;
             const pre = document.createElement('pre');
             pre.textContent = m.content;
             msgEl.append(who, pre);
@@ -156,10 +372,11 @@ async function loadDecisions() {
         }
       }
     };
-    el.appendChild(div);
+    el.append(div);
   }
 }
 
+/* ---------- 상태/초기화 ---------- */
 async function refreshStatus() {
   const s = await j('/api/status');
   const mode = document.getElementById('mode');
@@ -173,28 +390,27 @@ async function refreshStatus() {
                            body: JSON.stringify({ on: !s.kill_switch }) });
     refreshStatus();
   };
-  const tabs = document.getElementById('tabs');
-  if (!tabs.childElementCount) {
-    for (const t of s.tickers) {
-      const b = document.createElement('button');
-      b.textContent = t; b.onclick = () => loadTicker(t);
-      tabs.appendChild(b);
-    }
-    const ivs = document.getElementById('intervals');
+  const ivs = document.getElementById('intervals');
+  if (!ivs.childElementCount) {
     for (const [iv, label] of INTERVALS) {
       const b = document.createElement('button');
       b.textContent = label; b.dataset.iv = iv;
       b.onclick = () => loadTicker(currentTicker, iv);
-      ivs.appendChild(b);
+      ivs.append(b);
     }
     if (s.tickers.length) loadTicker(s.tickers[0]);
   }
 }
 
-initChart();
 refreshStatus();
+loadWatchlist();
+loadPortfolio();
+loadEquity();
 loadDecisions();
-setInterval(() => { if (currentTicker) loadTicker(currentTicker); loadDecisions(); }, 60000);
+setInterval(() => {
+  if (currentTicker) loadTicker(currentTicker);
+  loadWatchlist(); loadPortfolio(); loadEquity(); loadDecisions(); refreshStatus();
+}, 60000);
 </script>
 </body>
 </html>

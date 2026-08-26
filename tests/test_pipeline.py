@@ -122,3 +122,13 @@ def test_trade_map_routes_orders_to_leveraged_ticker(tmp_path):
     assert res[0]["ticker"] == "NVDA" and res[0]["trade_ticker"] == "NVDL"
     tickers_in_db = {o["ticker"] for o in st.orders_on("2026-08-27")}
     assert tickers_in_db == {"NVDL", "JOBY"}
+
+
+def test_run_daily_records_equity_snapshot(tmp_path):
+    st = Store(tmp_path / "p.db"); st.init_db()
+    b = FakeBroker()
+    run_daily(settings(tmp_path), st, b,
+              decide_fn=lambda s, t, d: Decision("BUY", "근거", []),
+              price_fn=lambda t: 180.0, today="2026-08-27")
+    snaps = st.snapshots()
+    assert len(snaps) == 1 and snaps[0]["run_date"] == "2026-08-27"

@@ -22,6 +22,9 @@ CREATE TABLE IF NOT EXISTS lessons (
   lesson TEXT NOT NULL, pnl_pct REAL NOT NULL, embedding BLOB,
   created_at TEXT DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS snapshots (
+  run_date TEXT PRIMARY KEY, total_value REAL NOT NULL,
+  created_at TEXT DEFAULT (datetime('now')));
 """
 
 
@@ -109,4 +112,41 @@ class Store:
         with self._conn() as c:
             rows = c.execute(
                 "SELECT * FROM agent_messages WHERE decision_id = ? ORDER BY seq", (decision_id,)).fetchall()
+            return [dict(r) for r in rows]
+
+    def submitted_orders(self, modes=("dry", "paper", "real")) -> list[dict]:
+        placeholders = ",".join("?" * len(modes))
+        with self._conn() as c:
+            rows = c.execute(
+                f"SELECT * FROM orders WHERE status = 'submitted' AND mode IN ({placeholders}) "
+                "ORDER BY id", tuple(modes)).fetchall()
+            return [dict(r) for r in rows]
+
+    def orders_for_ticker(self, ticker: str) -> list[dict]:
+        with self._conn() as c:
+            rows = c.execute(
+                "SELECT r.run_date AS time, o.side, o.price FROM orders o "
+                "JOIN runs r ON o.run_id = r.id WHERE o.ticker = ? ORDER BY o.id",
+                (ticker,)).fetchall()
+            return [dict(r) for r in rows]
+
+    def latest_decisions_by_ticker(self) -> dict:
+        with self._conn() as c:
+            rows = c.execute(
+                "SELECT d.ticker, d.action FROM decisions d "
+                "JOIN (SELECT ticker, MAX(id) AS mid FROM decisions GROUP BY ticker) m "
+                "ON d.id = m.mid").fetchall()
+            return {r["ticker"]: r["action"] for r in rows}
+
+    def add_snapshot(self, run_date: str, total_value: float) -> None:
+        with self._conn() as c:
+            c.execute(
+                "INSERT INTO snapshots (run_date, total_value) VALUES (?, ?) "
+                "ON CONFLICT(run_date) DO UPDATE SET total_value = excluded.total_value",
+                (run_date, total_value))
+
+    def snapshots(self) -> list[dict]:
+        with self._conn() as c:
+            rows = c.execute(
+                "SELECT run_date, total_value FROM snapshots ORDER BY run_date").fetchall()
             return [dict(r) for r in rows]

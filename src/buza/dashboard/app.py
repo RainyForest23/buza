@@ -25,12 +25,13 @@ def create_app(settings: Settings, store: Store) -> FastAPI:
                 "tickers": settings.tickers}
 
     @app.get("/api/candles/{ticker}")
-    def candles_api(ticker: str):
+    def candles_api(ticker: str, interval: str = "1d"):
         with store._conn() as c:
             rows = c.execute(
                 "SELECT r.run_date AS time, o.side, o.price FROM orders o "
                 "JOIN runs r ON o.run_id = r.id WHERE o.ticker = ?", (ticker,)).fetchall()
-        return {"candles": candles(ticker), "orders": [dict(r) for r in rows]}
+        return {"candles": candles(ticker, interval), "interval": interval,
+                "orders": [dict(r) for r in rows]}
 
     @app.get("/api/decisions")
     def decisions():

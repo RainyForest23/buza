@@ -43,11 +43,15 @@
   <button id="kill" class="kill">킬스위치</button>
 </header>
 <div class="tabs" id="tabs"></div>
+<div class="tabs" id="intervals"></div>
 <div id="chart"></div>
+<div class="rationale" id="updated"></div>
 <h2>판단 기록</h2>
 <div id="decisions"></div>
 <script>
 let chart, candleSeries, volumeSeries, currentTicker;
+let currentInterval = '1d';
+const INTERVALS = [['1m', '1분'], ['5m', '5분'], ['1h', '1시간'], ['1d', '일봉']];
 
 async function j(url, opts) { const r = await fetch(url, opts); return r.json(); }
 
@@ -65,18 +69,26 @@ function initChart() {
   chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
 }
 
-async function loadTicker(t) {
+async function loadTicker(t, interval) {
   currentTicker = t;
-  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.textContent === t));
-  const data = await j(`/api/candles/${t}`);
+  if (interval) currentInterval = interval;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.textContent === t));
+  document.querySelectorAll('#intervals button').forEach(b =>
+    b.classList.toggle('active', b.dataset.iv === currentInterval));
+  const data = await j(`/api/candles/${t}?interval=${currentInterval}`);
+  const secondsVisible = currentInterval !== '1d';
+  chart.applyOptions({ timeScale: { borderColor: '#2a2e39', timeVisible: secondsVisible, secondsVisible: false } });
   candleSeries.setData(data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
   volumeSeries.setData(data.candles.map(c => ({ time: c.time, value: c.volume,
     color: c.close >= c.open ? 'rgba(38,166,154,.5)' : 'rgba(239,83,80,.5)' })));
-  candleSeries.setMarkers(data.orders.map(o => ({
+  // 주문 마커는 날짜 단위로 기록되므로 일봉에서만 표시
+  candleSeries.setMarkers(currentInterval === '1d' ? data.orders.map(o => ({
     time: o.time, position: o.side === 'buy' ? 'belowBar' : 'aboveBar',
     color: o.side === 'buy' ? '#26a69a' : '#ef5350',
-    shape: o.side === 'buy' ? 'arrowUp' : 'arrowDown', text: o.side.toUpperCase() })));
+    shape: o.side === 'buy' ? 'arrowUp' : 'arrowDown', text: o.side.toUpperCase() })) : []);
   chart.timeScale().fitContent();
+  document.getElementById('updated').textContent =
+    `마지막 갱신 ${new Date().toLocaleTimeString('ko-KR')} · ${currentInterval} 봉 · 60초마다 자동 갱신`;
 }
 
 async function loadDecisions() {
@@ -162,6 +174,13 @@ async function refreshStatus() {
       b.textContent = t; b.onclick = () => loadTicker(t);
       tabs.appendChild(b);
     }
+    const ivs = document.getElementById('intervals');
+    for (const [iv, label] of INTERVALS) {
+      const b = document.createElement('button');
+      b.textContent = label; b.dataset.iv = iv;
+      b.onclick = () => loadTicker(currentTicker, iv);
+      ivs.appendChild(b);
+    }
     if (s.tickers.length) loadTicker(s.tickers[0]);
   }
 }
@@ -169,6 +188,7 @@ async function refreshStatus() {
 initChart();
 refreshStatus();
 loadDecisions();
+setInterval(() => { if (currentTicker) loadTicker(currentTicker); loadDecisions(); }, 60000);
 </script>
 </body>
 </html>

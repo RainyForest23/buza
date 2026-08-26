@@ -34,3 +34,24 @@ def test_last_price_failure_returns_zero(monkeypatch):
 def test_candles_failure_returns_empty(monkeypatch):
     monkeypatch.setattr("buza.quotes.yf.Ticker", _BoomTicker)
     assert candles("NVDA") == []
+
+
+class _RecordingTicker:
+    last_call = None
+
+    def __init__(self, ticker):
+        pass
+
+    def history(self, period=None, interval=None):
+        _RecordingTicker.last_call = (period, interval)
+        import pandas as pd
+        return pd.DataFrame()
+
+
+def test_candles_interval_mapping(monkeypatch):
+    from buza import quotes
+    monkeypatch.setattr(quotes.yf, "Ticker", _RecordingTicker)
+    assert quotes.candles("NVDA", "5m") == []
+    assert _RecordingTicker.last_call == ("1mo", "5m")
+    quotes.candles("NVDA", "bogus")  # 알 수 없는 주기는 일봉으로 폴백
+    assert _RecordingTicker.last_call == ("6mo", "1d")

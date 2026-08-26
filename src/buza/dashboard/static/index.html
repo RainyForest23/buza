@@ -89,13 +89,10 @@ async function loadTicker(t, interval) {
     time: o.time, position: o.side === 'buy' ? 'belowBar' : 'aboveBar',
     color: o.side === 'buy' ? '#26a69a' : '#ef5350',
     shape: o.side === 'buy' ? 'arrowUp' : 'arrowDown', text: o.side.toUpperCase() })) : []);
-  if (currentInterval === '1d') {
-    chart.timeScale().fitContent();
-  } else {
-    // 분봉은 수천 개라 전체 맞춤 시 안 보임 — 최근 150개만 표시 (스크롤로 과거 탐색 가능)
-    const n = data.candles.length;
-    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 150), to: n + 2 });
-  }
+  // 탭 전환·자동 갱신 시 항상 최신 캔들이 화면 중앙에 오도록 정렬 (과거는 드래그로 탐색)
+  const W = currentInterval === '1d' ? 90 : 150;  // 화면에 담을 봉 수
+  const last = data.candles.length - 1;
+  chart.timeScale().setVisibleLogicalRange({ from: last - W / 2, to: last + W / 2 });
   document.getElementById('updated').textContent =
     `마지막 갱신 ${new Date().toLocaleTimeString('ko-KR')} · ${currentInterval} 봉 · 60초마다 자동 갱신`;
 }

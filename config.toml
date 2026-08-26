@@ -1,8 +1,8 @@
 mode = "paper"                 # "paper" | "real" — 실전 전환은 여기서만
 tickers = ["NVDA", "AAPL", "TSLA"]
-per_ticker_budget_usd = 500.0  # 종목당 최대 투입 금액
+per_ticker_budget_usd = 260.0  # 종목당 최대 투입 금액
 max_orders_per_day = 6         # 1일 최대 주문 횟수
-max_total_exposure_usd = 2000.0
+max_total_exposure_usd = 800.0
 deep_think_llm = "gemma4"
 quick_think_llm = "qwen2.5:7b"
 db_path = "buza.db"

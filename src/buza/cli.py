@@ -11,7 +11,9 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser(prog="buza")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("run-daily")
+    daily = sub.add_parser("run-daily")
+    daily.add_argument("--dry-run", action="store_true",
+                       help="KIS 없이 내장 시뮬레이션으로 실행 (주문은 mode='dry'로 기록)")
     sub.add_parser("dashboard")
     kill = sub.add_parser("kill")
     kill.add_argument("state", choices=["on", "off"])
@@ -22,7 +24,16 @@ def main():
     store.init_db()
 
     if args.cmd == "run-daily":
-        results = run_daily(settings, store, KisClient(settings))
+        if args.dry_run:
+            import dataclasses
+
+            from buza.broker.sim import SimBroker
+            from buza.quotes import last_price
+            settings = dataclasses.replace(settings, mode="dry")
+            broker = SimBroker(store, last_price)
+        else:
+            broker = KisClient(settings)
+        results = run_daily(settings, store, broker)
         for r in results:
             print(f"{r['ticker']}: {r['action']} → {r['order_status']}")
     elif args.cmd == "kill":

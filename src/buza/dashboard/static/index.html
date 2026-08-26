@@ -51,6 +51,7 @@
 <script>
 let chart, candleSeries, volumeSeries, currentTicker;
 let currentInterval = '1d';
+let loadSeq = 0;  // 응답 순서 역전 가드: 최신 요청만 차트에 반영
 const INTERVALS = [['1m', '1분'], ['5m', '5분'], ['1h', '1시간'], ['1d', '일봉']];
 
 async function j(url, opts) { const r = await fetch(url, opts); return r.json(); }
@@ -75,7 +76,9 @@ async function loadTicker(t, interval) {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.textContent === t));
   document.querySelectorAll('#intervals button').forEach(b =>
     b.classList.toggle('active', b.dataset.iv === currentInterval));
+  const seq = ++loadSeq;
   const data = await j(`/api/candles/${t}?interval=${currentInterval}`);
+  if (seq !== loadSeq) return;  // 이 응답보다 새 요청이 이미 나감 — 버림
   const secondsVisible = currentInterval !== '1d';
   chart.applyOptions({ timeScale: { borderColor: '#2a2e39', timeVisible: secondsVisible, secondsVisible: false } });
   candleSeries.setData(data.candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
@@ -86,7 +89,13 @@ async function loadTicker(t, interval) {
     time: o.time, position: o.side === 'buy' ? 'belowBar' : 'aboveBar',
     color: o.side === 'buy' ? '#26a69a' : '#ef5350',
     shape: o.side === 'buy' ? 'arrowUp' : 'arrowDown', text: o.side.toUpperCase() })) : []);
-  chart.timeScale().fitContent();
+  if (currentInterval === '1d') {
+    chart.timeScale().fitContent();
+  } else {
+    // 분봉은 수천 개라 전체 맞춤 시 안 보임 — 최근 150개만 표시 (스크롤로 과거 탐색 가능)
+    const n = data.candles.length;
+    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 150), to: n + 2 });
+  }
   document.getElementById('updated').textContent =
     `마지막 갱신 ${new Date().toLocaleTimeString('ko-KR')} · ${currentInterval} 봉 · 60초마다 자동 갱신`;
 }

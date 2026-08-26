@@ -1,3 +1,4 @@
+import time
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -24,13 +25,24 @@ def create_app(settings: Settings, store: Store) -> FastAPI:
         return {"mode": settings.mode, "kill_switch": store.get_kill_switch(),
                 "tickers": settings.tickers}
 
+    # yfinance 호출이 수 초 걸리므로 60초 TTL 캐시 (탭 전환·자동 갱신 시 즉시 응답)
+    candle_cache: dict[tuple[str, str], tuple[float, list]] = {}
+
     @app.get("/api/candles/{ticker}")
     def candles_api(ticker: str, interval: str = "1d"):
+        key = (ticker, interval)
+        cached = candle_cache.get(key)
+        if cached and time.monotonic() - cached[0] < 60:
+            data = cached[1]
+        else:
+            data = candles(ticker, interval)
+            if data:  # 실패([])는 캐시하지 않음
+                candle_cache[key] = (time.monotonic(), data)
         with store._conn() as c:
             rows = c.execute(
                 "SELECT r.run_date AS time, o.side, o.price FROM orders o "
                 "JOIN runs r ON o.run_id = r.id WHERE o.ticker = ?", (ticker,)).fetchall()
-        return {"candles": candles(ticker, interval), "interval": interval,
+        return {"candles": data, "interval": interval,
                 "orders": [dict(r) for r in rows]}
 
     @app.get("/api/decisions")

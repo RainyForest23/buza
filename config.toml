@@ -1,5 +1,6 @@
 mode = "paper"                 # "paper" | "real" — 실전 전환은 여기서만
-tickers = ["NVDA", "AAPL", "TSLA"]
+# 분석 대상 종목 (빅테크는 원종목을 분석하고 trade_map의 레버리지 ETF로 주문)
+tickers = ["NVDA", "AAPL", "GOOGL", "TSLA", "PLTR", "JOBY", "PL", "RKLB", "SKHY"]
 per_ticker_budget_usd = 260.0  # 종목당 최대 투입 금액
 max_orders_per_day = 6         # 1일 최대 주문 횟수
 max_total_exposure_usd = 800.0
@@ -8,3 +9,17 @@ quick_think_llm = "qwen2.5:7b"
 db_path = "buza.db"
 dashboard_port = 8654
 dashboard_host = "0.0.0.0"  # LAN 공개(맥에서 접속용). 실전(real) 전환 전 "127.0.0.1"+SSH 터널 권장
+
+# 분석 종목 → 주문 종목. 2x 레버리지 ETF는 일일 리셋 상품이라 데일리 사이클과 궁합이 맞지만
+# 횡보장 변동성 잠식(volatility decay)·높은 보수 리스크가 있음 — 장기 보유 시 원종목 대비 성과 훼손 가능
+[trade_map]
+NVDA = "NVDL"   # GraniteShares 2x Long NVDA
+AAPL = "AAPU"   # Direxion 2x AAPL
+GOOGL = "GGLL"  # Direxion 2x GOOGL
+TSLA = "TSLL"   # Direxion 2x TSLA
+PLTR = "PLTU"   # Direxion 2x PLTR
+
+# 주문 종목의 KIS 거래소 코드 (기본 NASD)
+[exchanges]
+JOBY = "NYSE"
+PL = "NYSE"

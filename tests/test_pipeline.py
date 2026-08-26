@@ -99,3 +99,26 @@ def test_exposure_cap_enforced_across_tickers(tmp_path):
     # 400 + 400 = 800 (승인), 800 + 400 = 1200 > 1000 (거부) — 당일 제출 매수가 노출에 반영되어야 함
     assert len([o for o in b.orders if o[0] == "buy"]) == 2
     assert res[2]["approved"] is False
+
+
+def test_trade_map_routes_orders_to_leveraged_ticker(tmp_path):
+    import dataclasses
+    st = Store(tmp_path / "p.db"); st.init_db()
+    b = FakeBroker()
+    s = dataclasses.replace(settings(tmp_path), tickers=["NVDA", "JOBY"],
+                            trade_map={"NVDA": "NVDL"}, exchanges={"JOBY": "NYSE"})
+    captured = []
+    class ExchBroker(FakeBroker):
+        def place_order(self, side, ticker, exchange, qty, price):
+            captured.append((ticker, exchange))
+            return super().place_order(side, ticker, exchange, qty, price)
+    b = ExchBroker()
+    prices = {"NVDL": 32.0, "JOBY": 7.0}
+    res = run_daily(s, st, b,
+                    decide_fn=lambda s_, t, d: Decision("BUY", "근거", []),
+                    price_fn=lambda t: prices[t], today="2026-08-27")
+    # 분석은 NVDA/JOBY, 주문은 NVDL(NASD)/JOBY(NYSE)
+    assert captured == [("NVDL", "NASD"), ("JOBY", "NYSE")]
+    assert res[0]["ticker"] == "NVDA" and res[0]["trade_ticker"] == "NVDL"
+    tickers_in_db = {o["ticker"] for o in st.orders_on("2026-08-27")}
+    assert tickers_in_db == {"NVDL", "JOBY"}

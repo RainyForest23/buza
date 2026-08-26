@@ -1,6 +1,6 @@
 import os
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -24,6 +24,10 @@ class Settings:
     db_path: Path
     dashboard_port: int
     dashboard_host: str
+    # 분석 종목 → 실제 주문 종목 (예: NVDA 분석 → NVDL 레버리지 매매). 없으면 동일 종목 매매
+    trade_map: dict = field(default_factory=dict)
+    # 주문 종목 → KIS 거래소 코드 (NASD/NYSE/AMEX). 없으면 NASD
+    exchanges: dict = field(default_factory=dict)
 
 
 def load_settings(config_path: Path | None = None) -> Settings:
@@ -51,4 +55,6 @@ def load_settings(config_path: Path | None = None) -> Settings:
         db_path=Path(cfg["db_path"]),
         dashboard_port=int(cfg["dashboard_port"]),
         dashboard_host=cfg.get("dashboard_host", "127.0.0.1"),
+        trade_map=dict(cfg.get("trade_map", {})),
+        exchanges=dict(cfg.get("exchanges", {})),
     )

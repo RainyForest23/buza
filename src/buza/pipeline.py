@@ -33,32 +33,34 @@ def run_daily(settings: Settings, store: Store, broker,
         for seq, speaker, role, content in decision.messages:
             store.record_agent_message(did, seq, speaker, role, content)
 
-        price = price_fn(ticker)
+        # 분석은 원종목(ticker), 주문·포지션·한도는 매매 종목(trade_ticker) 기준
+        trade_ticker = settings.trade_map.get(ticker, ticker)
+        exchange = settings.exchanges.get(trade_ticker, "NASD")
+        price = price_fn(trade_ticker)
         if not balance_ok:
             results.append({"ticker": ticker, "action": decision.action,
                             "approved": False, "order_status": "잔고 조회 실패"})
             continue
-        verdict = evaluate(settings, store, run_date, decision.action, ticker, price, positions)
-        if verdict.approved and (ticker, verdict.side) in already:
+        verdict = evaluate(settings, store, run_date, decision.action, trade_ticker, price, positions)
+        if verdict.approved and (trade_ticker, verdict.side) in already:
             verdict.approved = False
             verdict.reason = "당일 동일 주문 이미 존재 (중복 방지)"
 
         status = verdict.reason
         if verdict.approved:
             try:
-                # NASD 고정: NVDA/AAPL/TSLA 등 나스닥 종목 전제. NYSE 종목 추가 시 ticker→exchange 매핑 필요
-                result = broker.place_order(verdict.side, ticker, "NASD", verdict.qty, price)
+                result = broker.place_order(verdict.side, trade_ticker, exchange, verdict.qty, price)
             except Exception as e:
-                logger.error("주문 실행 실패 (%s %s): %s", verdict.side, ticker, e)
+                logger.error("주문 실행 실패 (%s %s): %s", verdict.side, trade_ticker, e)
                 status = f"failed: {e}"
-                store.record_order(run_id, ticker, verdict.side, verdict.qty, price,
+                store.record_order(run_id, trade_ticker, verdict.side, verdict.qty, price,
                                    settings.mode, None, status)
             else:
                 status = "submitted" if result.ok else f"failed: {result.msg}"
-                store.record_order(run_id, ticker, verdict.side, verdict.qty, price,
+                store.record_order(run_id, trade_ticker, verdict.side, verdict.qty, price,
                                    settings.mode, result.odno, status)
-            already.add((ticker, verdict.side))
-        results.append({"ticker": ticker, "action": decision.action,
+            already.add((trade_ticker, verdict.side))
+        results.append({"ticker": ticker, "trade_ticker": trade_ticker, "action": decision.action,
                         "approved": verdict.approved, "order_status": status})
-        logger.info("%s: %s → %s", ticker, decision.action, status)
+        logger.info("%s(%s): %s → %s", ticker, trade_ticker, decision.action, status)
     return results

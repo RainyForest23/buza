@@ -22,8 +22,13 @@ def create_app(settings: Settings, store: Store) -> FastAPI:
 
     @app.get("/api/status")
     def status():
+        # 탭 목록: 분석 종목 + 실제 매매 종목(레버리지 ETF 등) — 마커는 매매 종목 차트에 찍힘
+        tabs = list(settings.tickers)
+        for t in settings.trade_map.values():
+            if t not in tabs:
+                tabs.append(t)
         return {"mode": settings.mode, "kill_switch": store.get_kill_switch(),
-                "tickers": settings.tickers}
+                "tickers": tabs}
 
     # yfinance 호출이 수 초 걸리므로 60초 TTL 캐시 (탭 전환·자동 갱신 시 즉시 응답)
     candle_cache: dict[tuple[str, str], tuple[float, list]] = {}

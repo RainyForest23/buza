@@ -50,3 +50,37 @@ def test_engine_error_never_orders(tmp_path):
     res = run_daily(settings(tmp_path), st, b, decide_fn=boom,
                     price_fn=lambda t: 180.0, today="2026-08-26")
     assert b.orders == [] and res[0]["approved"] is False
+
+
+class RaisingPlaceOrderBroker:
+    def balance(self):
+        return []
+    def place_order(self, side, ticker, exchange, qty, price):
+        raise RuntimeError("broker exploded")
+
+def test_broker_raising_never_crashes(tmp_path):
+    st = Store(tmp_path / "p.db"); st.init_db()
+    b = RaisingPlaceOrderBroker()
+    res = run_daily(settings(tmp_path), st, b,
+                    decide_fn=lambda s, t, d: Decision("BUY", "근거", []),
+                    price_fn=lambda t: 180.0, today="2026-08-26")
+    assert res[0]["order_status"].startswith("failed:")
+
+
+class RaisingBalanceBroker:
+    def __init__(self):
+        self.orders = []
+    def balance(self):
+        raise RuntimeError("balance unavailable")
+    def place_order(self, side, ticker, exchange, qty, price):
+        self.orders.append((side, ticker, qty, price))
+        return OrderResult(ok=True, odno="0001", msg="OK")
+
+def test_balance_failure_blocks_all_trading(tmp_path):
+    st = Store(tmp_path / "p.db"); st.init_db()
+    b = RaisingBalanceBroker()
+    res = run_daily(settings(tmp_path), st, b,
+                    decide_fn=lambda s, t, d: Decision("BUY", "근거", []),
+                    price_fn=lambda t: 180.0, today="2026-08-26")
+    assert all(r["approved"] is False and r["order_status"] == "잔고 조회 실패" for r in res)
+    assert b.orders == []

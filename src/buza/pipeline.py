@@ -45,10 +45,17 @@ def run_daily(settings: Settings, store: Store, broker,
 
         status = verdict.reason
         if verdict.approved:
-            result = broker.place_order(verdict.side, ticker, "NASD", verdict.qty, price)
-            status = "submitted" if result.ok else f"failed: {result.msg}"
-            store.record_order(run_id, ticker, verdict.side, verdict.qty, price,
-                               settings.mode, result.odno, status)
+            try:
+                result = broker.place_order(verdict.side, ticker, "NASD", verdict.qty, price)
+            except Exception as e:
+                logger.error("주문 실행 실패 (%s %s): %s", verdict.side, ticker, e)
+                status = f"failed: {e}"
+                store.record_order(run_id, ticker, verdict.side, verdict.qty, price,
+                                   settings.mode, None, status)
+            else:
+                status = "submitted" if result.ok else f"failed: {result.msg}"
+                store.record_order(run_id, ticker, verdict.side, verdict.qty, price,
+                                   settings.mode, result.odno, status)
             already.add((ticker, verdict.side))
         results.append({"ticker": ticker, "action": decision.action,
                         "approved": verdict.approved, "order_status": status})

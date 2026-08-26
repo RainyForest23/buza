@@ -1,0 +1,52 @@
+from buza.engine import Decision
+from buza.broker.kis import OrderResult
+from buza.pipeline import run_daily
+from buza.store import Store
+from tests.test_kis import settings
+
+class FakeBroker:
+    def __init__(self):
+        self.orders = []
+    def balance(self):
+        return []
+    def place_order(self, side, ticker, exchange, qty, price):
+        self.orders.append((side, ticker, qty, price))
+        return OrderResult(ok=True, odno="0001", msg="OK")
+
+def test_buy_flow_places_order(tmp_path):
+    st = Store(tmp_path / "p.db"); st.init_db()
+    b = FakeBroker()
+    res = run_daily(settings(tmp_path), st, b,
+                    decide_fn=lambda s, t, d: Decision("BUY", "근거", [(0, "trader", "trader", "가자")]),
+                    price_fn=lambda t: 180.0, today="2026-08-26")
+    assert res[0]["approved"] is True
+    assert b.orders == [("buy", "NVDA", 2, 180.0)]
+    assert len(st.orders_on("2026-08-26")) == 1
+    assert st.decisions_recent()[0]["action"] == "BUY"
+
+def test_hold_flow_no_order(tmp_path):
+    st = Store(tmp_path / "p.db"); st.init_db()
+    b = FakeBroker()
+    res = run_daily(settings(tmp_path), st, b,
+                    decide_fn=lambda s, t, d: Decision("HOLD", "관망", []),
+                    price_fn=lambda t: 180.0, today="2026-08-26")
+    assert res[0]["approved"] is False and b.orders == []
+
+def test_rerun_same_day_no_duplicate_buy(tmp_path):
+    st = Store(tmp_path / "p.db"); st.init_db()
+    b = FakeBroker()
+    kwargs = dict(decide_fn=lambda s, t, d: Decision("BUY", "근거", []),
+                  price_fn=lambda t: 180.0, today="2026-08-26")
+    run_daily(settings(tmp_path), st, b, **kwargs)
+    run_daily(settings(tmp_path), st, b, **kwargs)  # 재실행
+    # 같은 날 같은 종목 매수 주문은 1건만
+    assert len([o for o in b.orders if o[0] == "buy"]) == 1
+
+def test_engine_error_never_orders(tmp_path):
+    st = Store(tmp_path / "p.db"); st.init_db()
+    b = FakeBroker()
+    def boom(s, t, d):
+        raise RuntimeError("engine crash")
+    res = run_daily(settings(tmp_path), st, b, decide_fn=boom,
+                    price_fn=lambda t: 180.0, today="2026-08-26")
+    assert b.orders == [] and res[0]["approved"] is False

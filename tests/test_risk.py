@@ -42,3 +42,19 @@ def test_exposure_cap(tmp_path):
     # 기존 노출 1900 + 신규 360 > 2000 → 거부
     v = evaluate(settings(tmp_path), store(tmp_path), "2026-08-26", "BUY", "NVDA", 180.0, pos)
     assert not v.approved
+
+def test_sell_rejected_if_not_held(tmp_path):
+    v = evaluate(settings(tmp_path), store(tmp_path), "2026-08-26", "SELL", "NVDA", 180.0, [])
+    assert not v.approved
+
+def test_nan_price_rejected(tmp_path):
+    v = evaluate(settings(tmp_path), store(tmp_path), "2026-08-26", "BUY", "NVDA", float('nan'), [])
+    assert not v.approved
+
+def test_zero_price_rejected(tmp_path):
+    v = evaluate(settings(tmp_path), store(tmp_path), "2026-08-26", "BUY", "NVDA", 0.0, [])
+    assert not v.approved
+
+def test_budget_below_one_share_rejected(tmp_path):
+    v = evaluate(settings(tmp_path), store(tmp_path), "2026-08-26", "BUY", "NVDA", 9999.0, [])
+    assert not v.approved

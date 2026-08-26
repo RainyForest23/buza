@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 
 from buza.config import Settings
@@ -24,7 +25,7 @@ def evaluate(settings: Settings, store: Store, run_date: str, decision_action: s
     if action == "BUY":
         if held:
             return RiskVerdict(False, None, 0, "이미 보유 중 — 추가매수 안 함")
-        if price <= 0:
+        if price <= 0 or not math.isfinite(price):
             return RiskVerdict(False, None, 0, "가격 정보 없음")
         qty = int(settings.per_ticker_budget_usd // price)
         if qty < 1:

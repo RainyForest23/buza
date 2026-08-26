@@ -143,6 +143,7 @@ const fmt = (v, d=2) => v == null ? '—' : Number(v).toFixed(d);
 
 /* ---------- 차트 ---------- */
 const baseOpts = {
+  autoSize: true,  // 컨테이너 크기 추적 (창 리사이즈 시 우측 패널 침범 방지)
   layout: { background: { color: '#131722' }, textColor: '#d1d4dc', fontSize: 11 },
   grid: { vertLines: { color: '#1e222d' }, horzLines: { color: '#1e222d' } },
   timeScale: { borderColor: '#2a2e39' }, rightPriceScale: { borderColor: '#2a2e39' },

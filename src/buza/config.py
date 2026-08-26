@@ -1,0 +1,52 @@
+import os
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+
+@dataclass(frozen=True)
+class Settings:
+    mode: str
+    tickers: list[str]
+    per_ticker_budget_usd: float
+    max_orders_per_day: int
+    max_total_exposure_usd: float
+    kis_app_key: str
+    kis_app_secret: str
+    kis_cano: str
+    kis_acnt_prdt_cd: str
+    alpha_vantage_api_key: str
+    ollama_base_url: str
+    deep_think_llm: str
+    quick_think_llm: str
+    db_path: Path
+    dashboard_port: int
+
+
+def load_settings(config_path: Path | None = None) -> Settings:
+    load_dotenv()
+    path = config_path or Path(__file__).resolve().parents[2] / "config.toml"
+    with open(path, "rb") as f:
+        cfg = tomllib.load(f)
+    mode = cfg["mode"]
+    if mode not in ("paper", "real"):
+        raise ValueError(f"mode must be 'paper' or 'real', got {mode!r}")
+    return Settings(
+        mode=mode,
+        tickers=list(cfg["tickers"]),
+        per_ticker_budget_usd=float(cfg["per_ticker_budget_usd"]),
+        max_orders_per_day=int(cfg["max_orders_per_day"]),
+        max_total_exposure_usd=float(cfg["max_total_exposure_usd"]),
+        kis_app_key=os.environ["KIS_APP_KEY"],
+        kis_app_secret=os.environ["KIS_APP_SECRET"],
+        kis_cano=os.environ["KIS_CANO"],
+        kis_acnt_prdt_cd=os.environ["KIS_ACNT_PRDT_CD"],
+        alpha_vantage_api_key=os.environ["ALPHA_VANTAGE_API_KEY"],
+        ollama_base_url=os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434/v1"),
+        deep_think_llm=cfg["deep_think_llm"],
+        quick_think_llm=cfg["quick_think_llm"],
+        db_path=Path(cfg["db_path"]),
+        dashboard_port=int(cfg["dashboard_port"]),
+    )

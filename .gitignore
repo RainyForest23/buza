@@ -1,0 +1,8 @@
+.env
+*.db
+*.db-journal
+.venv/
+__pycache__/
+*.egg-info/
+.kis_token_cache.json
+results/

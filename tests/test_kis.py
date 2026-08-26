@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from buza.config import Settings
 from buza.broker.kis import KisClient
+import httpx
 
 def settings(tmp_path, mode="paper"):
     return Settings(
@@ -65,3 +66,57 @@ def test_order_failure_returns_not_ok(tmp_path, httpx_mock, monkeypatch):
     c = KisClient(settings(tmp_path))
     r = c.place_order("buy", "NVDA", "NASD", 999, 181.5)
     assert not r.ok and "초과" in r.msg
+
+def test_token_cache_corruption(tmp_path, httpx_mock, monkeypatch):
+    """Cache corruption (invalid JSON) should fall through to fresh token fetch."""
+    monkeypatch.chdir(tmp_path)
+    Path(".kis_token_cache.json").write_text("corrupted garbage {[")
+    httpx_mock.add_response(
+        url="https://openapivts.koreainvestment.com:29443/oauth2/tokenP",
+        json={"access_token": "TOK", "expires_in": 86400})
+    c = KisClient(settings(tmp_path))
+    assert c.get_token() == "TOK"
+    assert len(httpx_mock.get_requests()) == 1
+
+def test_balance_success(tmp_path, httpx_mock, monkeypatch):
+    """balance() parses inquire-balance response, filters zero-qty rows."""
+    monkeypatch.chdir(tmp_path)
+    httpx_mock.add_response(
+        url="https://openapivts.koreainvestment.com:29443/oauth2/tokenP",
+        json={"access_token": "TOK", "expires_in": 86400},
+        is_reusable=True)
+
+    def balance_callback(request):
+        return httpx.Response(200, json={"output1": [
+            {"ovrs_pdno": "NVDA", "ovrs_cblc_qty": "10", "pchs_avg_pric": "120.0", "now_pric2": "130.0", "evlu_pfls_rt": "8.33"},
+            {"ovrs_pdno": "AAPL", "ovrs_cblc_qty": "0", "pchs_avg_pric": "150.0", "now_pric2": "150.0", "evlu_pfls_rt": "0"}
+        ]})
+
+    httpx_mock.add_callback(
+        balance_callback,
+        method="GET",
+        url="https://openapivts.koreainvestment.com:29443/uapi/overseas-stock/v1/trading/inquire-balance",
+        match_params={"CANO": "12345678", "ACNT_PRDT_CD": "01", "OVRS_EXCG_CD": "NASD", "TR_CRCY_CD": "USD", "CTX_AREA_FK200": "", "CTX_AREA_NK200": ""})
+    c = KisClient(settings(tmp_path))
+    result = c.balance()
+    assert len(result) == 1  # zero-qty AAPL skipped
+    assert result[0]["ticker"] == "NVDA"
+    assert result[0]["qty"] == 10
+    assert result[0]["avg_price"] == 120.0
+    assert result[0]["cur_price"] == 130.0
+    assert result[0]["pnl_pct"] == 8.33
+    balance_req = [r for r in httpx_mock.get_requests() if "inquire-balance" in r.url.path][-1]
+    assert balance_req.headers["tr_id"] == "VTTS3012R"
+
+def test_order_invalid_json_response(tmp_path, httpx_mock, monkeypatch):
+    """200 response with non-JSON body should return ok=False."""
+    monkeypatch.chdir(tmp_path)
+    httpx_mock.add_response(
+        url="https://openapivts.koreainvestment.com:29443/oauth2/tokenP",
+        json={"access_token": "TOK", "expires_in": 86400})
+    httpx_mock.add_response(
+        url="https://openapivts.koreainvestment.com:29443/uapi/overseas-stock/v1/trading/order",
+        content=b"not json")
+    c = KisClient(settings(tmp_path))
+    r = c.place_order("buy", "NVDA", "NASD", 1, 100.0)
+    assert not r.ok

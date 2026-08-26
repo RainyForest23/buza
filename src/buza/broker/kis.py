@@ -35,9 +35,12 @@ class KisClient:
 
     def get_token(self) -> str:
         if TOKEN_CACHE.exists():
-            cached = json.loads(TOKEN_CACHE.read_text())
-            if cached.get("base") == self.base and cached.get("expires_at", 0) > time.time() + 60:
-                return cached["token"]
+            try:
+                cached = json.loads(TOKEN_CACHE.read_text())
+                if cached.get("base") == self.base and cached.get("expires_at", 0) > time.time() + 60:
+                    return cached["token"]
+            except (ValueError, OSError):
+                pass  # treat cache corruption/read errors as cache miss, fall through to fetch
         resp = httpx.post(
             f"{self.base}/oauth2/tokenP",
             json={"grant_type": "client_credentials",
@@ -79,13 +82,14 @@ class KisClient:
                 headers=self._headers(tr_id), json=body, timeout=10)
             resp.raise_for_status()
             data = resp.json()
-        except httpx.HTTPError as e:
+        except (httpx.HTTPError, ValueError) as e:
             return OrderResult(ok=False, odno=None, msg=str(e))
         if data.get("rt_cd") != "0":
             return OrderResult(ok=False, odno=None, msg=data.get("msg1", "unknown error"))
         return OrderResult(ok=True, odno=data.get("output", {}).get("ODNO"), msg=data.get("msg1", ""))
 
     def balance(self) -> list[dict]:
+        """Fetch balance of overseas holdings. Raises httpx.HTTPError on network/API failures; callers must handle."""
         params = {
             "CANO": self.s.kis_cano, "ACNT_PRDT_CD": self.s.kis_acnt_prdt_cd,
             "OVRS_EXCG_CD": "NASD", "TR_CRCY_CD": "USD",

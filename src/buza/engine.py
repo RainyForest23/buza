@@ -22,11 +22,21 @@ class Decision:
     messages: list = field(default_factory=list)
 
 
+# TradingAgents 신버전은 5단계 등급(Buy/Overweight/Hold/Underweight/Sell)을 반환.
+# 방향성 리드(Over/Underweight)도 행동으로 매핑 — 노출 상한은 리스크 게이트가 강제.
+# 실전 전환 시 보수 운용을 원하면 OVERWEIGHT/UNDERWEIGHT를 HOLD로 낮출 것.
+_ACTION_MAP = {
+    "BUY": "BUY", "OVERWEIGHT": "BUY",
+    "SELL": "SELL", "UNDERWEIGHT": "SELL",
+    "HOLD": "HOLD", "NEUTRAL": "HOLD",
+}
+
+
 def extract_action(text) -> str:
     if not text:
         return "HOLD"
-    hits = re.findall(r"\b(BUY|SELL|HOLD)\b", str(text).upper())
-    return hits[-1] if hits else "HOLD"
+    hits = re.findall(r"\b(BUY|SELL|HOLD|OVERWEIGHT|UNDERWEIGHT|NEUTRAL)\b", str(text).upper())
+    return _ACTION_MAP[hits[-1]] if hits else "HOLD"
 
 
 def _flatten(value) -> str:

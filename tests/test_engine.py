@@ -55,3 +55,10 @@ def test_candles_interval_mapping(monkeypatch):
     assert _RecordingTicker.last_call == ("1mo", "5m")
     quotes.candles("NVDA", "bogus")  # 알 수 없는 주기는 일봉으로 폴백
     assert _RecordingTicker.last_call == ("6mo", "1d")
+
+
+def test_extract_five_tier_ratings():
+    assert extract_action("**Rating**: Overweight") == "BUY"
+    assert extract_action("Underweight") == "SELL"
+    assert extract_action("Rating: Neutral") == "HOLD"
+    assert extract_action("initially Overweight, final call: SELL") == "SELL"

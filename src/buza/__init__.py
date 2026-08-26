@@ -1,2 +1,1 @@
-def hello() -> str:
-    return "Hello from buza!"
+"""buza: 미국장 자동투자 에이전트"""

@@ -89,10 +89,10 @@
    ```
 
    `.env` 파일에 다음 항목을 작성합니다:
-   - `KIS_APP_KEY`: 한국투자증권 앱 키
-   - `KIS_APP_SECRET`: 한국투자증권 앱 시크릿
-   - `KIS_CANO`: 계좌번호 (예: 12345678)
-   - `KIS_ACNT_PRDT_CD`: 상품코드 (예: 01 = 일반)
+   - `KIS_PAPER_APP_KEY` / `KIS_PAPER_APP_SECRET`: 모의투자 앱 키·시크릿
+   - `KIS_PAPER_CANO` / `KIS_PAPER_ACNT_PRDT_CD`: 모의투자 계좌번호 앞 8자리 / 뒤 2자리
+   - `KIS_REAL_APP_KEY` / `KIS_REAL_APP_SECRET` / `KIS_REAL_CANO` / `KIS_REAL_ACNT_PRDT_CD`: 실전 계좌 (선택)
+   - 두 세트를 함께 둬도 `config.toml`의 `mode`가 고른 쪽만 쓰입니다. 접두어 없는 예전 이름(`KIS_APP_KEY` 등)도 대체값으로 읽습니다.
    - `ALPHA_VANTAGE_API_KEY`: AlphaVantage API 키 (필수)
    - `OLLAMA_BASE_URL`: Ollama 서버 주소 (기본값: `http://localhost:11434/v1` — 경로 `/v1` 필수)
 
@@ -209,7 +209,7 @@ systemctl status buza-dashboard.service
 
 ### 모의투자 모드 (기본)
 
-1. `.env`에서 `KIS_APP_KEY/KIS_APP_SECRET`는 **모의투자 앱키** 사용
+1. `.env`의 `KIS_PAPER_*`에 **모의투자 앱키·모의 계좌** 입력
 2. `config.toml`에서 `mode = "paper"` 설정
 3. 충분한 기간 동안 성과 검증 (손실률, 승률, 드로우다운 등)
 
@@ -223,13 +223,7 @@ uv run pytest -m live
 **주의**: 이 작업은 실제 자본 손실을 초래할 수 있습니다. 반드시 아래 절차를 따릅니다.
 
 1. **성과 검증**: 모의 모드에서 최소 4주(20 거래일) 이상 운영하여 성과 확인
-2. **환경 변수 교체**:
-   ```bash
-   # 실전 앱키 준비
-   ssh alienware
-   sed -i 's/KIS_APP_KEY=.*/KIS_APP_KEY=<실전_키>/' ~/buza/.env
-   sed -i 's/KIS_APP_SECRET=.*/KIS_APP_SECRET=<실전_시크릿>/' ~/buza/.env
-   ```
+2. **실전 키 확인**: `.env`에 `KIS_REAL_*` 4개 값이 들어 있는지 확인 (모의 키는 그대로 둬도 됨)
 3. **설정 업데이트**:
    ```bash
    ssh alienware 'cd ~/buza && git pull'

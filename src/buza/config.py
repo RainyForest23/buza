@@ -30,6 +30,15 @@ class Settings:
     exchanges: dict = field(default_factory=dict)
 
 
+def _kis_env(mode: str, name: str) -> str:
+    """mode에 맞는 KIS 값을 읽는다: KIS_PAPER_* / KIS_REAL_* 우선, 없으면 예전 이름 KIS_*.
+
+    실전·모의 키를 .env에 함께 둬도 config.toml의 mode가 고른 쪽만 쓰인다.
+    값이 없으면 빈 문자열 — dry-run은 KIS 없이 돌아가고, KIS 호출은 인증 실패로 끝난다.
+    """
+    return os.environ.get(f"KIS_{mode.upper()}_{name}") or os.environ.get(f"KIS_{name}", "")
+
+
 def load_settings(config_path: Path | None = None) -> Settings:
     load_dotenv()
     path = config_path or Path(__file__).resolve().parents[2] / "config.toml"
@@ -44,10 +53,10 @@ def load_settings(config_path: Path | None = None) -> Settings:
         per_ticker_budget_usd=float(cfg["per_ticker_budget_usd"]),
         max_orders_per_day=int(cfg["max_orders_per_day"]),
         max_total_exposure_usd=float(cfg["max_total_exposure_usd"]),
-        kis_app_key=os.environ["KIS_APP_KEY"],
-        kis_app_secret=os.environ["KIS_APP_SECRET"],
-        kis_cano=os.environ["KIS_CANO"],
-        kis_acnt_prdt_cd=os.environ["KIS_ACNT_PRDT_CD"],
+        kis_app_key=_kis_env(mode, "APP_KEY"),
+        kis_app_secret=_kis_env(mode, "APP_SECRET"),
+        kis_cano=_kis_env(mode, "CANO"),
+        kis_acnt_prdt_cd=_kis_env(mode, "ACNT_PRDT_CD"),
         alpha_vantage_api_key=os.environ["ALPHA_VANTAGE_API_KEY"],
         ollama_base_url=os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434/v1"),
         deep_think_llm=cfg["deep_think_llm"],

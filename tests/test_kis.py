@@ -25,6 +25,21 @@ def test_token_cached(tmp_path, httpx_mock, monkeypatch):
     assert c.get_token() == "TOK"  # 두 번째는 캐시 — HTTP 1회만
     assert len(httpx_mock.get_requests()) == 1
 
+def test_token_cache_ignored_after_app_key_change(tmp_path, httpx_mock, monkeypatch):
+    """앱키를 바꾸면 이전 키로 받은 캐시 토큰을 재사용하지 않는다."""
+    import dataclasses
+    monkeypatch.chdir(tmp_path)
+    httpx_mock.add_response(
+        url="https://openapivts.koreainvestment.com:29443/oauth2/tokenP",
+        json={"access_token": "OLD", "expires_in": 86400})
+    httpx_mock.add_response(
+        url="https://openapivts.koreainvestment.com:29443/oauth2/tokenP",
+        json={"access_token": "NEW", "expires_in": 86400})
+    s = settings(tmp_path)
+    assert KisClient(s).get_token() == "OLD"
+    assert KisClient(dataclasses.replace(s, kis_app_key="AK2")).get_token() == "NEW"
+    assert len(httpx_mock.get_requests()) == 2
+
 def test_buy_order_paper_trids(tmp_path, httpx_mock, monkeypatch):
     monkeypatch.chdir(tmp_path)
     httpx_mock.add_response(

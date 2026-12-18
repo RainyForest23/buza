@@ -1,3 +1,4 @@
+import hashlib
 import json
 import time
 from dataclasses import dataclass
@@ -33,11 +34,16 @@ class KisClient:
         self.s = settings
         self.base = DOMAINS[settings.mode]
 
+    def _key_id(self) -> str:
+        """앱키 식별용 해시 — 키를 바꾸면 이전 키로 받은 캐시 토큰을 쓰지 않도록."""
+        return hashlib.sha256(self.s.kis_app_key.encode()).hexdigest()[:16]
+
     def get_token(self) -> str:
         if TOKEN_CACHE.exists():
             try:
                 cached = json.loads(TOKEN_CACHE.read_text())
-                if cached.get("base") == self.base and cached.get("expires_at", 0) > time.time() + 60:
+                if (cached.get("base") == self.base and cached.get("key_id") == self._key_id()
+                        and cached.get("expires_at", 0) > time.time() + 60):
                     return cached["token"]
             except (ValueError, OSError):
                 pass  # treat cache corruption/read errors as cache miss, fall through to fetch
@@ -50,7 +56,7 @@ class KisClient:
         data = resp.json()
         token = data["access_token"]
         TOKEN_CACHE.write_text(json.dumps({
-            "base": self.base, "token": token,
+            "base": self.base, "key_id": self._key_id(), "token": token,
             "expires_at": time.time() + int(data.get("expires_in", 86400))}))
         return token
 
